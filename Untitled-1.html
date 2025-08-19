@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hot-dog plan</title>
+<style>
+  body{
+    font-family:system-ui, sans-serif;
+    background:#0f172a; color:#e5e7eb;
+    display:grid; place-items:center; height:100vh; margin:0;
+  }
+  .card{
+    background:#1e293b; padding:24px; border-radius:20px;
+    box-shadow:0 8px 30px rgba(0,0,0,.4);
+    width:min(480px,95%); text-align:center; position:relative;
+  }
+  h1{margin:0 0 10px 0}
+  .chip{padding:8px 14px; border:none; border-radius:12px; margin:5px; cursor:pointer}
+  .chip.active{background:#22c55e; color:#03150a}
+  input[type=time]{margin:10px 0; padding:6px 10px; border-radius:8px; border:none}
+  .btn{padding:10px 16px; border:none; border-radius:14px; margin:5px; cursor:pointer; font-weight:700}
+  .btn-yes{background:#22c55e; color:#03150a}
+  .btn-no{background:#ef4444; color:#220707}
+  .msg{margin-top:16px; font-size:1.1em; min-height:1.2em}
+  /* cvjetići */
+  .flowers{pointer-events:none; position:absolute; inset:0; overflow:hidden}
+  .flower{position:absolute; font-size:26px; opacity:0; transform:scale(.4);
+          animation:bloom 1.4s ease-out forwards;}
+  @keyframes bloom{
+    0%{opacity:0; transform:translateY(20px) scale(.4)}
+    20%{opacity:1}
+    80%{transform:translateY(-60px) scale(1.05)}
+    100%{opacity:0; transform:translateY(-120px) scale(1.2)}
+  }
+  /* overlay za Ne */
+  .overlay{position:fixed; inset:0; display:none; place-items:center;
+           background:rgba(0,0,0,0.7); z-index:50;}
+  .overlay.show{display:grid}
+  .modal{background:#1a0d0d; padding:22px; border-radius:18px;
+         border:2px solid rgba(255,0,0,.45); color:#ffd2d2;
+         animation:pop .2s ease-out;}
+  @keyframes pop{from{transform:scale(.9); opacity:.5} to{transform:scale(1); opacity:1}}
+  .wrong{font-weight:800; font-size:20px; animation:shake .6s ease-in-out both}
+  @keyframes shake{
+    0%,100%{transform:translateX(0)}
+    20%{transform:translateX(-6px)} 40%{transform:translateX(6px)}
+    60%{transform:translateX(-4px)} 80%{transform:translateX(4px)}
+  }
+  .close{margin-top:12px; background:#220707; color:#ffbaba;
+         border:none; border-radius:10px; padding:8px 14px; cursor:pointer}
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Jana i ja idemo na hotdog. Ideš s nama? 🌭</h1>
+    <div>
+      <button class="chip active" data-place="INA">INA</button>
+      <button class="chip" data-place="Edi">Edi</button>
+    </div>
+	   <div>
+      <button class="btn btn-yes" id="yesBtn">Da ✨</button>
+      <button class="btn btn-no" id="noBtn">Ne 😒</button>
+    </div>
+    <div>
+      <label>Kada si slobodna (večer): </label><br>
+      <input type="time" id="timeInput" value="20:00">
+    </div>
+   
+    <div class="msg" id="message"></div>
+    <div class="flowers" id="flowers"></div>
+  </div>
+
+  <!-- overlay za krivi odgovor -->
+  <div class="overlay" id="overlay">
+    <div class="modal">
+      <div class="wrong">❌ Krivi odgovor, malo bolje razmisli!</div>
+      <button class="close" id="closeOverlay">OK</button>
+    </div>
+  </div>
+
+  <!-- EmailJS -->
+  <script src="https://cdn.jsdelivr.net/npm/emailjs-com@3/dist/email.min.js"></script>
+  <script>
+    // === PODESI OVE TRI VRIJEDNOSTI ===
+    const EMAILJS_PUBLIC_KEY = "VKY4fDH59jTAAvuUR";
+    const EMAILJS_SERVICE_ID = "service_dxf9sfn";
+    const EMAILJS_TEMPLATE_ID = "template_nip85n8";
+
+    emailjs.init(EMAILJS_PUBLIC_KEY);
+
+    // --- logika ---
+    let place = "INA";
+    const chips = document.querySelectorAll('.chip');
+    const message = document.getElementById('message');
+    const flowersWrap = document.getElementById('flowers');
+
+    chips.forEach(ch=>{
+      ch.addEventListener('click', ()=>{
+        chips.forEach(c=>c.classList.remove('active'));
+        ch.classList.add('active');
+        place = ch.dataset.place;
+      });
+    });
+
+    function spawnFlowers(){
+      const rect = flowersWrap.getBoundingClientRect();
+      const flowers = ['🌸','🌼','🌺','💐','🌷','🌻'];
+      for(let i=0;i<18;i++){
+        const f = document.createElement('div');
+        f.className='flower';
+        f.textContent = flowers[Math.floor(Math.random()*flowers.length)];
+        f.style.left = (Math.random()*rect.width)+'px';
+        f.style.top = (rect.height-30)+'px';
+        f.style.fontSize=(20+Math.random()*16)+'px';
+        f.style.animationDelay=(Math.random()*400)+'ms';
+        flowersWrap.appendChild(f);
+        setTimeout(()=>f.remove(),1800);
+      }
+    }
+
+    document.getElementById('yesBtn').addEventListener('click', ()=>{
+      const time = document.getElementById('timeInput').value || "??:??";
+      const text = `Idemo u ${place} u ${time}h! 🌭`;
+      message.textContent = `🎉 ${text}`;
+      spawnFlowers();
+
+      // pošalji mail preko EmailJS
+      emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
+        mjesto: place,
+        sat: time
+      }).then(function() {
+        console.log("Mail poslan!");
+      }, function(error) {
+        console.error("Greška slanja:", error);
+      });
+    });
+
+    // NE
+    const overlay = document.getElementById('overlay');
+    document.getElementById('noBtn').addEventListener('click', ()=> overlay.classList.add('show'));
+    document.getElementById('closeOverlay').addEventListener('click', ()=> overlay.classList.remove('show'));
+  </script>
+</body>
+</html>
